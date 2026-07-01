@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="伝票管理">
+<meta name="mobile-web-app-capable" content="yes">
+<title>伝票管理</title>
+<style>
+  :root {
+    --bg: #1a1410;
+    --surface: #252018;
+    --surface2: #2e2819;
+    --border: #3d3520;
+    --amber: #e8a838;
+    --amber-dim: #a87828;
+    --amber-glow: #f5c866;
+    --red: #c94c2e;
+    --red-dim: #8a2a10;
+    --green: #4a8c5c;
+    --green-bright: #5db472;
+    --text: #f0e8d0;
+    --text-dim: #9a8f78;
+    --text-faint: #5a5040;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    font-size: 16px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== TABS ===== */
+  .tab-bar {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 16px 6px;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    transition: all 0.2s;
+  }
+  .tab-btn.active { color: var(--amber); border-bottom-color: var(--amber); }
+
+  .tab-panel { display: none; padding: 20px 16px; max-width: 900px; margin: 0 auto; }
+  .tab-panel.active { display: block; }
+
+  .section-title {
+    font-size: 13px; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--amber-dim); text-transform: uppercase; margin-bottom: 12px;
+  }
+
+  /* ===== BUTTONS ===== */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; padding: 12px 20px; border-radius: var(--radius-sm);
+    border: none; font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-amber { background: var(--amber); color: #1a1410; }
+  .btn-amber:hover { background: var(--amber-glow); }
+  .btn-outline { background: transparent; border: 2px solid var(--border); color: var(--text-dim); }
+  .btn-outline:hover { border-color: var(--amber-dim); color: var(--amber); }
+  .btn-danger { background: var(--red-dim); color: #f0d0c0; border: 1px solid var(--red); }
+  .btn-danger:hover { background: var(--red); }
+  .btn-green { background: var(--green); color: #d0f0dc; }
+  .btn-green:hover { background: var(--green-bright); }
+  .btn-sm { padding: 8px 14px; font-size: 14px; }
+  .btn-lg { padding: 16px 28px; font-size: 17px; }
+
+  /* ===== INPUTS ===== */
+  input, select {
+    background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text); font-size: 15px;
+    padding: 11px 14px; width: 100%; transition: border-color 0.2s; -webkit-appearance: none;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--amber-dim); }
+  input::placeholder { color: var(--text-faint); }
+  label { font-size: 13px; color: var(--text-dim); margin-bottom: 6px; display: block; }
+
+  /* ===== ORDERS TAB ===== */
+  .orders-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .slip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .slip-card {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .slip-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px; background: var(--surface2); border-bottom: 1px solid var(--border);
+  }
+  .slip-name { font-weight: 700; font-size: 17px; }
+  .slip-total { font-weight: 700; color: var(--amber); font-size: 16px; }
+  .slip-items { padding: 12px 16px; }
+  .slip-item-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; color: var(--text-dim); padding: 4px 0;
+    border-bottom: 1px dashed var(--text-faint);
+  }
+  .slip-item-row:last-child { border-bottom: none; }
+  .slip-item-name { flex: 1; }
+  .slip-item-qty { color: var(--amber-dim); margin: 0 8px; }
+  .slip-item-price { color: var(--text); font-weight: 600; }
+  .slip-footer { padding: 10px 16px; display: flex; gap: 8px; border-top: 1px solid var(--border); }
+
+  /* ===== MENU TAB ===== */
+  .menu-form {
+    display: grid;
+    grid-template-columns: 1fr 130px auto auto;
+    gap: 10px; align-items: end; margin-bottom: 20px;
+  }
+  .menu-list { display: flex; flex-direction: column; gap: 8px; }
+  .menu-item {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px 14px;
+  }
+  .menu-item-name { flex: 1; font-weight: 600; }
+  .menu-item-price { font-weight: 700; color: var(--amber); min-width: 70px; text-align: right; }
+  .menu-item-del { background: none; border: none; color: var(--text-faint); font-size: 18px; cursor: pointer; padding: 4px 8px; }
+  .menu-item-del:hover { color: var(--red); }
+  .menu-item-edit { background: none; border: 1.5px solid var(--border); border-radius: 6px; color: var(--text-dim); font-size: 13px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .menu-item-edit:hover { border-color: var(--amber-dim); color: var(--amber); }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  /* ===== DRAG & DROP (touch対応) ===== */
+  .drag-handle { color: var(--text-faint); font-size: 20px; padding: 6px 10px; user-select: none; touch-action: none; cursor: grab; }
+  .dragging-ghost {
+    position: fixed; pointer-events: none; z-index: 9999;
+    background: var(--surface); border: 2px solid var(--amber);
+    border-radius: var(--radius-sm); padding: 12px 16px;
+    font-weight: 700; font-size: 15px; color: var(--text);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5); opacity: 0.95;
+    transform: rotate(1.5deg);
+  }
+  .drag-placeholder {
+    border: 2px dashed var(--amber-dim) !important;
+    background: rgba(168,120,40,0.08) !important;
+    opacity: 0.5;
+  }
+
+  /* ===== CATEGORY TAB ===== */
+  .cat-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+  .cat-row {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 14px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .cat-row-name { flex: 1; font-weight: 600; font-size: 15px; }
+  .cat-row-count { font-size: 13px; color: var(--text-faint); margin-right: 4px; }
+  .cat-edit-btn { background: none; border: 1.5px solid var(--border); border-radius: 6px; color: var(--text-dim); font-size: 13px; padding: 5px 10px; cursor: pointer; }
+  .cat-edit-btn:hover { border-color: var(--amber-dim); color: var(--amber); }
+  .cat-del-btn { background: none; border: none; color: var(--text-faint); font-size: 18px; cursor: pointer; padding: 4px 8px; }
+  .cat-del-btn:hover { color: var(--red); }
+  .cat-add-form { display: flex; gap: 10px; align-items: flex-end; }
+  .cat-add-form > div:first-child { flex: 1; }
+
+  /* ===== MODALS ===== */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 200;
+    align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    width: 100%; max-width: 700px; max-height: 90vh;
+    display: flex; flex-direction: column;
+  }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 12px auto 0; }
+  .modal-title {
+    font-size: 18px; font-weight: 700; padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
+  .modal-footer { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+
+  /* ===== ORDER ENTRY ===== */
+  .cat-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .cat-filter-btn {
+    padding: 6px 12px; border-radius: 20px; background: var(--surface2);
+    border: 1.5px solid var(--border); color: var(--text-dim);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .cat-filter-btn.active { background: rgba(168,120,40,0.2); border-color: var(--amber-dim); color: var(--amber); }
+  .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .menu-btn {
+    background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px 12px; cursor: pointer; text-align: center; transition: all 0.15s;
+  }
+  .menu-btn:hover { border-color: var(--amber-dim); }
+  .menu-btn:active { transform: scale(0.97); background: rgba(168,120,40,0.2); }
+  .menu-btn-name { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .menu-btn-price { font-size: 13px; color: var(--amber); }
+  .cart-section { background: var(--surface2); border-radius: var(--radius-sm); padding: 14px; }
+  .cart-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+  .cart-item:last-child { border-bottom: none; }
+  .cart-item-name { flex: 1; font-size: 14px; }
+  .cart-qty-ctrl { display: flex; align-items: center; gap: 8px; }
+  .qty-btn {
+    width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 18px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .qty-btn:active { background: var(--amber-dim); border-color: var(--amber); }
+  .qty-num { min-width: 24px; text-align: center; font-weight: 700; }
+  .cart-item-price { min-width: 60px; text-align: right; font-size: 14px; color: var(--amber); font-weight: 600; }
+
+  /* ===== CHECKOUT ===== */
+  .checkout-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15px;
+  }
+  .checkout-row:last-child { border-bottom: none; }
+  .checkout-name { color: var(--text-dim); }
+  .checkout-detail { font-size: 13px; color: var(--text-faint); }
+  .checkout-price { font-weight: 700; color: var(--text); }
+  .checkout-total-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 0 0; margin-top: 8px; border-top: 2px solid var(--amber-dim);
+  }
+  .checkout-total-label { font-size: 16px; font-weight: 700; color: var(--text-dim); }
+  .checkout-total-price { font-size: 28px; font-weight: 700; color: var(--amber-glow); }
+
+  /* ===== CHANGE CALCULATOR ===== */
+  .change-section {
+    background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-top: 20px;
+  }
+  .change-section > label { font-size: 13px; color: var(--text-dim); margin-bottom: 10px; display: block; }
+  .quick-bills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .quick-btn {
+    padding: 10px 16px; border-radius: var(--radius-sm);
+    background: var(--surface); border: 1.5px solid var(--border);
+    color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    flex: 1; min-width: 70px; text-align: center;
+  }
+  .quick-btn:active { background: var(--amber-dim); border-color: var(--amber); color: var(--amber-glow); }
+  .received-display {
+    background: var(--bg); border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 12px 16px; margin-bottom: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .received-label { font-size: 13px; color: var(--text-dim); }
+  .received-value { font-size: 22px; font-weight: 700; color: var(--text); }
+  .received-clear { background: none; border: none; color: var(--text-faint); font-size: 14px; cursor: pointer; padding: 4px 8px; }
+  .received-clear:hover { color: var(--red); }
+  .change-result {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--bg); border-radius: var(--radius-sm); padding: 14px 16px;
+    border: 1.5px solid var(--border);
+  }
+  .change-result-label { font-size: 14px; color: var(--text-dim); font-weight: 700; }
+  .change-result-value { font-size: 30px; font-weight: 700; }
+  .change-result-value.positive { color: var(--green-bright); }
+  .change-result-value.negative { color: var(--red); }
+  .change-result-value.zero { color: var(--text-dim); }
+
+  /* ===== CONFIRM DIALOG ===== */
+  .confirm-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.8); z-index: 300;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .confirm-overlay.open { display: flex; }
+  .confirm-box {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius); padding: 28px 24px; max-width: 380px; width: 100%; text-align: center;
+  }
+  .confirm-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+  .confirm-msg { font-size: 14px; color: var(--text-dim); margin-bottom: 24px; line-height: 1.6; }
+  .confirm-btns { display: flex; gap: 12px; }
+
+  /* ===== EDIT MODAL ===== */
+  .edit-modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.8); z-index: 300;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .edit-modal-overlay.open { display: flex; }
+  .edit-modal-box {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius); padding: 24px; max-width: 380px; width: 100%;
+  }
+  .edit-modal-title { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
+
+  /* ===== LOG ===== */
+  .log-date-group { margin-bottom: 20px; }
+  .log-date-header {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--amber-dim); padding: 4px 0 8px;
+    border-bottom: 1px solid var(--border); margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .log-card {
+    background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 8px;
+    transition: border-color 0.15s; position: relative;
+  }
+  .log-card.selected { border-color: var(--amber); background: rgba(168,120,40,0.1); }
+  .log-card-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+  }
+  .log-card-name { font-weight: 700; font-size: 16px; }
+  .log-card-time { font-size: 12px; color: var(--text-faint); }
+  .log-card-total { font-weight: 700; color: var(--amber); font-size: 16px; margin-bottom: 6px; }
+  .log-card-items { font-size: 13px; color: var(--text-dim); line-height: 1.8; }
+  .log-card-del {
+    position: absolute; top: 10px; right: 10px;
+    background: none; border: none; color: var(--text-faint);
+    font-size: 18px; cursor: pointer; padding: 4px 8px; line-height: 1;
+  }
+  .log-card-del:hover { color: var(--red); }
+  .log-select-bar {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 14px;
+  }
+  .log-select-count { font-size: 14px; color: var(--text-dim); flex: 1; }
+  .log-checkbox {
+    width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--border);
+    background: var(--surface); cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+    transition: all 0.15s;
+  }
+  .log-checkbox.checked { background: var(--amber); border-color: var(--amber); color: #1a1410; font-weight: 900; }
+
+  /* ===== EMPTY STATE ===== */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-faint); }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-text { font-size: 15px; }
+
+  @media (min-width: 768px) {
+    .tab-btn { font-size: 15px; padding: 18px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('orders')">🍺 注文管理</button>
+  <button class="tab-btn" onclick="switchTab('menu')">📋 メニュー</button>
+  <button class="tab-btn" onclick="switchTab('category')">🏷 カテゴリ</button>
+  <button class="tab-btn" onclick="switchTab('log')">📒 ログ</button>
+</div>
+
+<!-- ===== 注文管理タブ ===== -->
+<div id="tab-orders" class="tab-panel active">
+  <div class="orders-header">
+    <span class="section-title">伝票一覧</span>
+    <button class="btn btn-amber" onclick="openNewSlipModal()">＋ 新しい伝票</button>
+  </div>
+  <div id="slip-grid" class="slip-grid"></div>
+</div>
+
+<!-- ===== メニュータブ ===== -->
+<div id="tab-menu" class="tab-panel">
+  <p class="section-title">メニューを追加</p>
+  <div class="menu-form">
+    <div>
+      <label>メニュー名</label>
+      <input type="text" id="menu-name-input" placeholder="例：生ビール" />
+    </div>
+    <div>
+      <label>金額（税込）</label>
+      <input type="number" id="menu-price-input" placeholder="500" min="0" />
+    </div>
+    <div>
+      <label>カテゴリ</label>
+      <select id="menu-cat-input"></select>
+    </div>
+    <div>
+      <label>&nbsp;</label>
+      <button class="btn btn-amber" onclick="addMenuItem()">追加</button>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <p class="section-title">登録済みメニュー</p>
+  <div id="menu-list" class="menu-list"></div>
+</div>
+
+<!-- ===== カテゴリタブ ===== -->
+<div id="tab-category" class="tab-panel">
+  <p class="section-title">カテゴリを追加</p>
+  <div class="cat-add-form" style="margin-bottom:24px;">
+    <div>
+      <label>カテゴリ名</label>
+      <input type="text" id="cat-name-input" placeholder="例：おつまみ" />
+    </div>
+    <div>
+      <label>&nbsp;</label>
+      <button class="btn btn-amber" onclick="addCategory()">追加</button>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <p class="section-title">登録済みカテゴリ</p>
+  <div id="cat-list" class="cat-list"></div>
+</div>
+
+<!-- ===== ログタブ ===== -->
+<div id="tab-log" class="tab-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <span class="section-title">会計済みログ</span>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-outline btn-sm" id="log-select-toggle" onclick="toggleLogSelectMode()">選択削除</button>
+      <button class="btn btn-danger btn-sm" onclick="clearLog()">全削除</button>
+    </div>
+  </div>
+  <div id="log-select-bar" class="log-select-bar" style="display:none;">
+    <span class="log-select-count" id="log-select-count">0件選択中</span>
+    <button class="btn btn-outline btn-sm" onclick="selectAllLogs()">すべて選択</button>
+    <button class="btn btn-danger btn-sm" onclick="deleteSelectedLogs()">選択を削除</button>
+  </div>
+  <div id="log-list"></div>
+</div>
+
+<!-- ===== 注文入力モーダル ===== -->
+<div class="modal-overlay" id="order-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">
+      <span id="order-modal-title">注文を追加</span>
+      <button class="btn btn-sm btn-outline" onclick="closeOrderModal()">閉じる</button>
+    </div>
+    <div class="modal-body">
+      <div class="cat-filter" id="modal-cat-filter"></div>
+      <div id="modal-menu-grid" class="menu-grid"></div>
+      <div class="divider"></div>
+      <p class="section-title">現在の注文</p>
+      <div id="modal-cart" class="cart-section"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-green btn-lg" style="flex:1" onclick="saveOrder()">注文を確定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 新規伝票モーダル ===== -->
+<div class="modal-overlay" id="new-slip-modal">
+  <div class="modal" style="max-height:50vh">
+    <div class="modal-handle"></div>
+    <div class="modal-title">
+      <span>新しい伝票</span>
+      <button class="btn btn-sm btn-outline" onclick="closeNewSlipModal()">閉じる</button>
+    </div>
+    <div class="modal-body">
+      <label>お客様名 / テーブル番号</label>
+      <input type="text" id="new-slip-name" placeholder="例：田中様、1番テーブル" style="font-size:18px;padding:14px;" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-amber btn-lg" style="flex:1" onclick="createSlip()">作成して注文入力へ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 会計モーダル ===== -->
+<div class="modal-overlay" id="checkout-modal">
+  <div class="modal" style="max-height:90vh">
+    <div class="modal-handle"></div>
+    <div class="modal-title">
+      <span>🧾 お会計</span>
+      <button class="btn btn-sm btn-outline" onclick="closeCheckoutModal()">閉じる</button>
+    </div>
+    <div class="modal-body">
+      <p id="checkout-slip-name" style="font-size:19px;font-weight:700;margin-bottom:16px;"></p>
+      <div id="checkout-items"></div>
+      <div class="checkout-total-row">
+        <span class="checkout-total-label">合計（税込）</span>
+        <span id="checkout-total" class="checkout-total-price"></span>
+      </div>
+      <!-- おつり計算 -->
+      <div class="change-section">
+        <label>お預かり金額（ボタンは加算されます）</label>
+        <div class="quick-bills">
+          <button class="quick-btn" onclick="addReceived(100)">＋¥100</button>
+          <button class="quick-btn" onclick="addReceived(500)">＋¥500</button>
+          <button class="quick-btn" onclick="addReceived(1000)">＋¥1,000</button>
+          <button class="quick-btn" onclick="addReceived(5000)">＋¥5,000</button>
+          <button class="quick-btn" onclick="addReceived(10000)">＋¥10,000</button>
+        </div>
+        <div class="received-display">
+          <span class="received-label">お預かり</span>
+          <span id="received-value" class="received-value">¥0</span>
+          <button class="received-clear" onclick="clearReceived()">クリア</button>
+        </div>
+        <div class="change-result">
+          <span class="change-result-label">おつり</span>
+          <span id="change-amount" class="change-result-value zero">——</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" style="flex:1" onclick="closeCheckoutModal()">戻る</button>
+      <button class="btn btn-danger btn-lg" style="flex:1" onclick="confirmCloseSlip()">会計済みにする</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== カスタム確認ダイアログ ===== -->
+<div class="confirm-overlay" id="confirm-dialog">
+  <div class="confirm-box">
+    <div class="confirm-title" id="confirm-title"></div>
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-btns">
+      <button class="btn btn-outline" style="flex:1" onclick="confirmCancel()">キャンセル</button>
+      <button class="btn btn-danger btn-lg" style="flex:1" id="confirm-ok-btn">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== カテゴリ名編集モーダル ===== -->
+<div class="edit-modal-overlay" id="cat-edit-modal">
+  <div class="edit-modal-box">
+    <div class="edit-modal-title">カテゴリ名を変更</div>
+    <label>新しいカテゴリ名</label>
+    <input type="text" id="cat-edit-input" style="margin-bottom:16px;" />
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-outline" style="flex:1" onclick="closeCatEditModal()">キャンセル</button>
+      <button class="btn btn-amber" style="flex:1" onclick="saveCatEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== メニュー編集モーダル ===== -->
+<div class="edit-modal-overlay" id="menu-edit-modal">
+  <div class="edit-modal-box">
+    <div class="edit-modal-title">メニューを編集</div>
+    <label>メニュー名</label>
+    <input type="text" id="menu-edit-name" style="margin-bottom:12px;" />
+    <label>金額（税込）</label>
+    <input type="number" id="menu-edit-price" min="0" style="margin-bottom:12px;" />
+    <label>カテゴリ</label>
+    <select id="menu-edit-cat" style="margin-bottom:20px;"></select>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-outline" style="flex:1" onclick="closeMenuEditModal()">キャンセル</button>
+      <button class="btn btn-amber" style="flex:1" onclick="saveMenuEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== STORAGE ラッパー（localStorage非対応環境でも落ちない）=====
+const Store = {
+  _data: {},
+  get(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v !== null ? JSON.parse(v) : fallback;
+    } catch(e) {
+      return this._data[key] !== undefined ? this._data[key] : fallback;
+    }
+  },
+  set(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {}
+    this._data[key] = val;
+  }
+};
+
+// ===== STATE =====
+let categories = Store.get('izakaya-cats', null);
+let menus      = Store.get('izakaya-menus', []);
+let slips      = Store.get('izakaya-slips', []);
+let logs       = Store.get('izakaya-logs',  []);
+
+let currentSlipId  = null;
+let currentCart    = {};
+let modalCatFilter = 'すべて';
+let receivedAmount = 0;
+let checkoutSlipId = null;
+let editingCatOldName = null;
+function saveLogs() { Store.set('izakaya-logs', logs); }
+
+// デフォルトカテゴリ
+if (!categories) {
+  categories = ['ドリンク', 'フード', 'その他'];
+  saveCats();
+}
+// デフォルトメニュー
+if (menus.length === 0) {
+  menus = [
+    {id:'m1', name:'生ビール',     price:600, cat:'ドリンク'},
+    {id:'m2', name:'ハイボール',   price:550, cat:'ドリンク'},
+    {id:'m3', name:'レモンサワー', price:550, cat:'ドリンク'},
+    {id:'m4', name:'ウーロン茶',   price:400, cat:'ドリンク'},
+    {id:'m5', name:'枝豆',         price:380, cat:'フード'},
+    {id:'m6', name:'唐揚げ',       price:650, cat:'フード'},
+    {id:'m7', name:'ポテトフライ', price:500, cat:'フード'},
+  ];
+  saveMenus();
+}
+
+function saveCats()  { Store.set('izakaya-cats',  categories); }
+function saveMenus() { Store.set('izakaya-menus', menus); }
+function saveSlips() { Store.set('izakaya-slips', slips); }
+function genId()     { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ===== TABS =====
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`).classList.add('active');
+  if (tab === 'orders')   renderSlips();
+  if (tab === 'menu')     { renderMenuCatSelect(); renderMenuList(); }
+  if (tab === 'category') renderCatList();
+  if (tab === 'log')      renderLog();
+}
+
+// ===== CATEGORY MANAGEMENT =====
+function renderCatList() {
+  const el = document.getElementById('cat-list');
+  if (categories.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">🏷</div><div class="empty-text">カテゴリがありません</div></div>';
+    return;
+  }
+  el.innerHTML = categories.map((cat, idx) => {
+    const count = menus.filter(m => m.cat === cat).length;
+    return `<div class="cat-row" data-idx="${idx}">
+      <span class="drag-handle" data-handle="true">⠿</span>
+      <span class="cat-row-name">${cat}</span>
+      <span class="cat-row-count">${count}品</span>
+      <button class="cat-edit-btn" onclick="openCatEditModal('${cat}')">名称変更</button>
+      <button class="cat-del-btn" onclick="deleteCategory('${cat}')">✕</button>
+    </div>`;
+  }).join('');
+  initCatDrag();
+}
+
+// カテゴリ タッチ対応ドラッグ並び替え
+function initCatDrag() {
+  const list = document.getElementById('cat-list');
+  let ghost = null, dragSrcIdx = null, lastOverIdx = null;
+  let startX = 0, startY = 0;
+
+  list.querySelectorAll('.drag-handle').forEach(handle => {
+    // タッチ
+    handle.addEventListener('touchstart', onTouchStart, { passive: false });
+    // マウス（デスクトップ確認用）
+    handle.addEventListener('mousedown', onMouseDown);
+  });
+
+  function getRows() { return Array.from(list.querySelectorAll('.cat-row')); }
+
+  function createGhost(row, x, y) {
+    ghost = document.createElement('div');
+    ghost.className = 'dragging-ghost';
+    ghost.textContent = row.querySelector('.cat-row-name').textContent;
+    ghost.style.left = (x - 40) + 'px';
+    ghost.style.top  = (y - 24) + 'px';
+    document.body.appendChild(ghost);
+    row.classList.add('drag-placeholder');
+  }
+
+  function moveGhost(x, y) {
+    if (!ghost) return;
+    ghost.style.left = (x - 40) + 'px';
+    ghost.style.top  = (y - 24) + 'px';
+  }
+
+  function getIdxAt(y) {
+    const rows = getRows();
+    for (let i = 0; i < rows.length; i++) {
+      const rect = rows[i].getBoundingClientRect();
+      if (y < rect.top + rect.height / 2) return i;
+    }
+    return rows.length - 1;
+  }
+
+  function highlightOver(idx) {
+    getRows().forEach((r, i) => r.style.borderTopColor = i === idx && idx !== dragSrcIdx ? 'var(--amber)' : '');
+  }
+
+  function finish(dropIdx) {
+    if (ghost) { ghost.remove(); ghost = null; }
+    getRows().forEach(r => {
+      r.classList.remove('drag-placeholder');
+      r.style.borderTopColor = '';
+    });
+    if (dragSrcIdx !== null && dropIdx !== null && dragSrcIdx !== dropIdx) {
+      const moved = categories.splice(dragSrcIdx, 1)[0];
+      categories.splice(dropIdx, 0, moved);
+      saveCats();
+      renderCatList();
+      renderMenuCatSelect();
+    }
+    dragSrcIdx = null; lastOverIdx = null;
+  }
+
+  // ---- TOUCH ----
+  function onTouchStart(e) {
+    e.preventDefault();
+    const row = e.currentTarget.closest('.cat-row');
+    dragSrcIdx = parseInt(row.dataset.idx);
+    const t = e.touches[0];
+    startX = t.clientX; startY = t.clientY;
+    createGhost(row, t.clientX, t.clientY);
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend',  onTouchEnd);
+  }
+  function onTouchMove(e) {
+    e.preventDefault();
+    const t = e.touches[0];
+    moveGhost(t.clientX, t.clientY);
+    const idx = getIdxAt(t.clientY);
+    if (idx !== lastOverIdx) { highlightOver(idx); lastOverIdx = idx; }
+  }
+  function onTouchEnd(e) {
+    document.removeEventListener('touchmove', onTouchMove);
+    document.removeEventListener('touchend',  onTouchEnd);
+    const t = e.changedTouches[0];
+    finish(getIdxAt(t.clientY));
+  }
+
+  // ---- MOUSE (デスクトップ) ----
+  function onMouseDown(e) {
+    const row = e.currentTarget.closest('.cat-row');
+    dragSrcIdx = parseInt(row.dataset.idx);
+    createGhost(row, e.clientX, e.clientY);
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup',   onMouseUp);
+  }
+  function onMouseMove(e) {
+    moveGhost(e.clientX, e.clientY);
+    const idx = getIdxAt(e.clientY);
+    if (idx !== lastOverIdx) { highlightOver(idx); lastOverIdx = idx; }
+  }
+  function onMouseUp(e) {
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup',   onMouseUp);
+    finish(getIdxAt(e.clientY));
+  }
+}
+
+function addCategory() {
+  const name = document.getElementById('cat-name-input').value.trim();
+  if (!name) { showToast('カテゴリ名を入力してください'); return; }
+  if (categories.includes(name)) { showToast('同じ名前のカテゴリが既にあります'); return; }
+  categories.push(name);
+  saveCats();
+  document.getElementById('cat-name-input').value = '';
+  renderCatList();
+  renderMenuCatSelect();
+}
+
+function deleteCategory(cat) {
+  const count = menus.filter(m => m.cat === cat).length;
+  const msg = count > 0
+    ? `「${cat}」を削除します。このカテゴリの${count}品は「その他」に移動されます。`
+    : `「${cat}」を削除しますか？`;
+  showConfirm('カテゴリを削除', msg, () => {
+    menus = menus.map(m => m.cat === cat ? {...m, cat: 'その他'} : m);
+    categories = categories.filter(c => c !== cat);
+    if (!categories.includes('その他') && menus.some(m => m.cat === 'その他')) {
+      categories.push('その他');
+    }
+    saveCats(); saveMenus();
+    renderCatList(); renderMenuCatSelect(); renderMenuList();
+  });
+}
+
+function openCatEditModal(cat) {
+  editingCatOldName = cat;
+  document.getElementById('cat-edit-input').value = cat;
+  document.getElementById('cat-edit-modal').classList.add('open');
+  setTimeout(() => document.getElementById('cat-edit-input').focus(), 100);
+}
+function closeCatEditModal() {
+  document.getElementById('cat-edit-modal').classList.remove('open');
+  editingCatOldName = null;
+}
+
+// ===== MENU EDIT =====
+let editingMenuId = null;
+function openMenuEditModal(id) {
+  const m = menus.find(m => m.id === id);
+  if (!m) return;
+  editingMenuId = id;
+  document.getElementById('menu-edit-name').value = m.name;
+  document.getElementById('menu-edit-price').value = m.price;
+  // カテゴリセレクト
+  const sel = document.getElementById('menu-edit-cat');
+  sel.innerHTML = categories.map(c => `<option value="${c}" ${c === m.cat ? 'selected' : ''}>${c}</option>`).join('');
+  document.getElementById('menu-edit-modal').classList.add('open');
+  setTimeout(() => document.getElementById('menu-edit-name').focus(), 100);
+}
+function closeMenuEditModal() {
+  document.getElementById('menu-edit-modal').classList.remove('open');
+  editingMenuId = null;
+}
+function saveMenuEdit() {
+  const name  = document.getElementById('menu-edit-name').value.trim();
+  const price = parseInt(document.getElementById('menu-edit-price').value);
+  const cat   = document.getElementById('menu-edit-cat').value;
+  if (!name)                     { showToast('メニュー名を入力してください'); return; }
+  if (isNaN(price) || price < 0) { showToast('正しい金額を入力してください'); return; }
+  menus = menus.map(m => m.id === editingMenuId ? { ...m, name, price, cat } : m);
+  saveMenus();
+  closeMenuEditModal();
+  renderMenuList();
+  showToast('メニューを更新しました');
+}
+function saveCatEdit() {
+  const newName = document.getElementById('cat-edit-input').value.trim();
+  if (!newName) { showToast('カテゴリ名を入力してください'); return; }
+  if (newName !== editingCatOldName && categories.includes(newName)) {
+    showToast('同じ名前のカテゴリが既にあります'); return;
+  }
+  categories = categories.map(c => c === editingCatOldName ? newName : c);
+  menus = menus.map(m => m.cat === editingCatOldName ? {...m, cat: newName} : m);
+  saveCats(); saveMenus();
+  closeCatEditModal();
+  renderCatList(); renderMenuCatSelect(); renderMenuList();
+  showToast(`「${newName}」に変更しました`);
+}
+
+// ===== MENU =====
+function renderMenuCatSelect() {
+  const sel = document.getElementById('menu-cat-input');
+  sel.innerHTML = categories.map(c => `<option value="${c}">${c}</option>`).join('');
+}
+
+function addMenuItem() {
+  const name  = document.getElementById('menu-name-input').value.trim();
+  const price = parseInt(document.getElementById('menu-price-input').value);
+  const cat   = document.getElementById('menu-cat-input').value;
+  if (!name)                    { showToast('メニュー名を入力してください'); return; }
+  if (isNaN(price) || price < 0){ showToast('正しい金額を入力してください'); return; }
+  menus.push({ id: genId(), name, price, cat });
+  saveMenus();
+  document.getElementById('menu-name-input').value  = '';
+  document.getElementById('menu-price-input').value = '';
+  renderMenuList();
+}
+
+function deleteMenuItem(id) {
+  showConfirm('メニューを削除', 'このメニューを削除しますか？', () => {
+    menus = menus.filter(m => m.id !== id);
+    saveMenus();
+    renderMenuList();
+  });
+}
+
+function renderMenuList() {
+  const el = document.getElementById('menu-list');
+  if (menus.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">📝</div><div class="empty-text">メニューがまだありません</div></div>';
+    return;
+  }
+  let html = '';
+  categories.forEach(cat => {
+    const items = menus.filter(m => m.cat === cat);
+    if (items.length === 0) return;
+    html += `<div style="margin-bottom:8px;padding:6px 10px;font-size:12px;font-weight:700;color:var(--amber-dim);letter-spacing:0.08em;">${cat}</div>`;
+    items.forEach(m => {
+      html += `<div class="menu-item">
+        <span class="menu-item-name">${m.name}</span>
+        <span class="menu-item-price">¥${m.price.toLocaleString()}</span>
+        <button class="menu-item-edit" onclick="openMenuEditModal('${m.id}')">編集</button>
+        <button class="menu-item-del" onclick="deleteMenuItem('${m.id}')">✕</button>
+      </div>`;
+    });
+  });
+  el.innerHTML = html || '<div class="empty-state"><div class="empty-text">メニューなし</div></div>';
+}
+
+// ===== SLIPS =====
+function renderSlips() {
+  const grid = document.getElementById('slip-grid');
+  const activeSlips = slips.filter(s => !s.closed);
+  if (activeSlips.length === 0) {
+    grid.innerHTML = '<div class="empty-state"><div class="empty-icon">🍺</div><div class="empty-text">伝票がありません。<br>「新しい伝票」から追加してください</div></div>';
+    return;
+  }
+  grid.innerHTML = activeSlips.map(slip => {
+    const total = calcTotal(slip);
+    const itemRows = slip.orders.map(o =>
+      `<div class="slip-item-row">
+        <span class="slip-item-name">${o.name}</span>
+        <span class="slip-item-qty">×${o.qty}</span>
+        <span class="slip-item-price">¥${(o.price * o.qty).toLocaleString()}</span>
+      </div>`
+    ).join('');
+    const emptyMsg = slip.orders.length === 0
+      ? '<div style="color:var(--text-faint);font-size:14px;padding:8px 0;">注文なし</div>' : '';
+    return `<div class="slip-card" id="slip-${slip.id}">
+      <div class="slip-header">
+        <span class="slip-name">${slip.name}</span>
+        <span class="slip-total">¥${total.toLocaleString()}</span>
+      </div>
+      <div class="slip-items">${itemRows}${emptyMsg}</div>
+      <div class="slip-footer">
+        <button class="btn btn-amber btn-sm" style="flex:1" onclick="openOrderModal('${slip.id}')">＋ 注文追加</button>
+        <button class="btn btn-green btn-sm" style="flex:1" onclick="openCheckoutModal('${slip.id}')">会計</button>
+        <button class="btn btn-outline btn-sm" onclick="deleteSlipConfirm('${slip.id}')">削除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function calcTotal(slip) {
+  return slip.orders.reduce((sum, o) => sum + o.price * o.qty, 0);
+}
+
+function openNewSlipModal() {
+  document.getElementById('new-slip-name').value = '';
+  document.getElementById('new-slip-modal').classList.add('open');
+  setTimeout(() => document.getElementById('new-slip-name').focus(), 100);
+}
+function closeNewSlipModal() {
+  document.getElementById('new-slip-modal').classList.remove('open');
+}
+function createSlip() {
+  const name = document.getElementById('new-slip-name').value.trim();
+  if (!name) { showToast('お客様名またはテーブル番号を入力してください'); return; }
+  const slip = { id: genId(), name, orders: [], closed: false, createdAt: Date.now() };
+  slips.push(slip);
+  saveSlips();
+  closeNewSlipModal();
+  renderSlips();
+  openOrderModal(slip.id);
+}
+function deleteSlipConfirm(id) {
+  const slip = slips.find(s => s.id === id);
+  showConfirm('伝票を削除', `「${slip.name}」の伝票を削除しますか？`, () => {
+    slips = slips.filter(s => s.id !== id);
+    saveSlips(); renderSlips();
+  });
+}
+
+// ===== ORDER MODAL =====
+function openOrderModal(slipId) {
+  currentSlipId = slipId;
+  const slip = slips.find(s => s.id === slipId);
+  currentCart = {};
+  slip.orders.forEach(o => { currentCart[o.menuId] = o.qty; });
+  document.getElementById('order-modal-title').textContent = `${slip.name} の注文`;
+  modalCatFilter = 'すべて';
+  renderModalCatFilter();
+  renderModalMenuGrid();
+  renderModalCart();
+  document.getElementById('order-modal').classList.add('open');
+}
+function closeOrderModal() {
+  document.getElementById('order-modal').classList.remove('open');
+  currentCart = {}; currentSlipId = null;
+}
+function renderModalCatFilter() {
+  const cats = ['すべて', ...categories];
+  document.getElementById('modal-cat-filter').innerHTML = cats.map(c =>
+    `<button class="cat-filter-btn ${c === modalCatFilter ? 'active' : ''}" onclick="setModalCat('${c}')">${c}</button>`
+  ).join('');
+}
+function setModalCat(cat) {
+  modalCatFilter = cat;
+  renderModalCatFilter();
+  renderModalMenuGrid();
+}
+function renderModalMenuGrid() {
+  const filtered = modalCatFilter === 'すべて' ? menus : menus.filter(m => m.cat === modalCatFilter);
+  if (filtered.length === 0) {
+    document.getElementById('modal-menu-grid').innerHTML = '<div class="empty-state" style="padding:30px"><div class="empty-text">メニューがありません</div></div>';
+    return;
+  }
+  document.getElementById('modal-menu-grid').innerHTML = filtered.map(m =>
+    `<button class="menu-btn" onclick="addToCart('${m.id}')">
+      <div class="menu-btn-name">${m.name}</div>
+      <div class="menu-btn-price">¥${m.price.toLocaleString()}</div>
+    </button>`
+  ).join('');
+}
+function addToCart(menuId) {
+  currentCart[menuId] = (currentCart[menuId] || 0) + 1;
+  renderModalCart();
+}
+function setCartQty(menuId, qty) {
+  if (qty <= 0) { delete currentCart[menuId]; }
+  else { currentCart[menuId] = qty; }
+  renderModalCart();
+}
+function renderModalCart() {
+  const cartEl = document.getElementById('modal-cart');
+  const entries = Object.entries(currentCart).filter(([,q]) => q > 0);
+  if (entries.length === 0) {
+    cartEl.innerHTML = '<div style="color:var(--text-faint);font-size:14px;padding:8px 0;">まだ何も選んでいません</div>';
+    return;
+  }
+  let cartTotal = 0;
+  let html = entries.map(([mid, qty]) => {
+    const m = menus.find(m => m.id === mid);
+    if (!m) return '';
+    const lineTotal = m.price * qty;
+    cartTotal += lineTotal;
+    return `<div class="cart-item">
+      <span class="cart-item-name">${m.name}</span>
+      <div class="cart-qty-ctrl">
+        <button class="qty-btn" onclick="setCartQty('${mid}', ${qty - 1})">－</button>
+        <span class="qty-num">${qty}</span>
+        <button class="qty-btn" onclick="setCartQty('${mid}', ${qty + 1})">＋</button>
+      </div>
+      <span class="cart-item-price">¥${lineTotal.toLocaleString()}</span>
+    </div>`;
+  }).join('');
+  html += `<div style="text-align:right;padding:10px 0 2px;font-weight:700;color:var(--amber);font-size:16px;">小計 ¥${cartTotal.toLocaleString()}</div>`;
+  cartEl.innerHTML = html;
+}
+function saveOrder() {
+  const slip = slips.find(s => s.id === currentSlipId);
+  if (!slip) return;
+  slip.orders = Object.entries(currentCart)
+    .filter(([,q]) => q > 0)
+    .map(([mid, qty]) => {
+      const m = menus.find(m => m.id === mid);
+      return { menuId: mid, name: m.name, price: m.price, qty };
+    });
+  saveSlips();
+  closeOrderModal();
+  renderSlips();
+  showToast('注文を確定しました');
+}
+
+// ===== CHECKOUT MODAL =====
+function openCheckoutModal(slipId) {
+  checkoutSlipId = slipId;
+  const slip = slips.find(s => s.id === slipId);
+  document.getElementById('checkout-slip-name').textContent = slip.name;
+  const total = calcTotal(slip);
+  let itemsHtml = slip.orders.map(o => {
+    const lineTotal = o.price * o.qty;
+    return `<div class="checkout-row">
+      <div>
+        <div class="checkout-name">${o.name}</div>
+        <div class="checkout-detail">¥${o.price.toLocaleString()} × ${o.qty}</div>
+      </div>
+      <div class="checkout-price">¥${lineTotal.toLocaleString()}</div>
+    </div>`;
+  }).join('');
+  if (slip.orders.length === 0) itemsHtml = '<div style="color:var(--text-faint);padding:16px 0">注文がありません</div>';
+  document.getElementById('checkout-items').innerHTML = itemsHtml;
+  document.getElementById('checkout-total').textContent = `¥${total.toLocaleString()}`;
+  clearReceived();
+  document.getElementById('checkout-modal').classList.add('open');
+}
+function closeCheckoutModal() {
+  document.getElementById('checkout-modal').classList.remove('open');
+  checkoutSlipId = null;
+  clearReceived();
+}
+
+// お預かり金額（加算式）
+function addReceived(amount) {
+  receivedAmount += amount;
+  updateReceivedDisplay();
+}
+function clearReceived() {
+  receivedAmount = 0;
+  document.getElementById('received-value').textContent = '¥0';
+  document.getElementById('change-amount').textContent = '——';
+  document.getElementById('change-amount').className = 'change-result-value zero';
+}
+function updateReceivedDisplay() {
+  document.getElementById('received-value').textContent = `¥${receivedAmount.toLocaleString()}`;
+  const slip = slips.find(s => s.id === checkoutSlipId);
+  if (!slip) return;
+  const total  = calcTotal(slip);
+  const change = receivedAmount - total;
+  const el     = document.getElementById('change-amount');
+  if (receivedAmount === 0) {
+    el.textContent = '——'; el.className = 'change-result-value zero'; return;
+  }
+  el.textContent  = (change >= 0 ? '¥' : '－¥') + Math.abs(change).toLocaleString();
+  el.className    = 'change-result-value ' + (change > 0 ? 'positive' : change === 0 ? 'zero' : 'negative');
+}
+
+// 会計完了（カスタムダイアログ使用）
+function confirmCloseSlip() {
+  const slip = slips.find(s => s.id === checkoutSlipId);
+  if (!slip) return;
+  const total = calcTotal(slip);
+  showConfirm(
+    '会計を完了しますか？',
+    `${slip.name}\n合計 ¥${total.toLocaleString()}`,
+    () => {
+      const doneSlip = slips.find(s => s.id === checkoutSlipId);
+      const doneTotal = calcTotal(doneSlip);
+      const now = new Date();
+      logs.unshift({
+        id: genId(),
+        name: doneSlip.name,
+        orders: doneSlip.orders,
+        total: doneTotal,
+        closedAt: now.toISOString(),
+        dateLabel: `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日`,
+        timeLabel: `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
+      });
+      saveLogs();
+      slips = slips.filter(s => s.id !== checkoutSlipId);
+      saveSlips();
+      closeCheckoutModal();
+      renderSlips();
+      showToast('会計を完了しました');
+    }
+  );
+}
+
+// ===== CUSTOM CONFIRM DIALOG =====
+let confirmCallback = null;
+function showConfirm(title, msg, onOk) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-msg').textContent   = msg;
+  confirmCallback = onOk;
+  document.getElementById('confirm-dialog').classList.add('open');
+}
+function confirmCancel() {
+  document.getElementById('confirm-dialog').classList.remove('open');
+  confirmCallback = null;
+}
+document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+  document.getElementById('confirm-dialog').classList.remove('open');
+  if (confirmCallback) { confirmCallback(); confirmCallback = null; }
+});
+
+// ===== LOG =====
+let logSelectMode = false;
+let selectedLogIds = new Set();
+
+function toggleLogSelectMode() {
+  logSelectMode = !logSelectMode;
+  selectedLogIds.clear();
+  document.getElementById('log-select-toggle').textContent = logSelectMode ? 'キャンセル' : '選択削除';
+  document.getElementById('log-select-toggle').className = logSelectMode ? 'btn btn-amber btn-sm' : 'btn btn-outline btn-sm';
+  document.getElementById('log-select-bar').style.display = logSelectMode ? 'flex' : 'none';
+  renderLog();
+}
+
+function updateSelectCount() {
+  document.getElementById('log-select-count').textContent = `${selectedLogIds.size}件選択中`;
+}
+
+function toggleLogSelect(id) {
+  if (selectedLogIds.has(id)) { selectedLogIds.delete(id); }
+  else { selectedLogIds.add(id); }
+  updateSelectCount();
+  // カードのビジュアルだけ更新
+  document.querySelectorAll('.log-card').forEach(card => {
+    const cb = card.querySelector('.log-checkbox');
+    if (!cb) return;
+    const cardId = card.dataset.id;
+    const sel = selectedLogIds.has(cardId);
+    card.classList.toggle('selected', sel);
+    cb.classList.toggle('checked', sel);
+    cb.textContent = sel ? '✓' : '';
+  });
+}
+
+function selectAllLogs() {
+  const allIds = logs.map(l => l.id);
+  const allSelected = allIds.every(id => selectedLogIds.has(id));
+  if (allSelected) { selectedLogIds.clear(); }
+  else { allIds.forEach(id => selectedLogIds.add(id)); }
+  updateSelectCount();
+  renderLog();
+}
+
+function deleteSelectedLogs() {
+  if (selectedLogIds.size === 0) { showToast('削除するログを選択してください'); return; }
+  showConfirm('選択したログを削除', `${selectedLogIds.size}件のログを削除しますか？`, () => {
+    logs = logs.filter(l => !selectedLogIds.has(l.id));
+    selectedLogIds.clear();
+    saveLogs();
+    if (logs.length === 0) { logSelectMode = false; document.getElementById('log-select-toggle').textContent = '選択削除'; document.getElementById('log-select-toggle').className = 'btn btn-outline btn-sm'; document.getElementById('log-select-bar').style.display = 'none'; }
+    renderLog();
+    showToast('削除しました');
+  });
+}
+
+function deleteOneLog(id) {
+  showConfirm('ログを削除', 'このログを削除しますか？', () => {
+    logs = logs.filter(l => l.id !== id);
+    saveLogs();
+    renderLog();
+    showToast('削除しました');
+  });
+}
+
+function renderLog() {
+  const el = document.getElementById('log-list');
+  if (logs.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">📒</div><div class="empty-text">まだ会計ログがありません</div></div>';
+    return;
+  }
+  // 日付でグループ化
+  const groups = {};
+  logs.forEach(log => {
+    if (!groups[log.dateLabel]) groups[log.dateLabel] = [];
+    groups[log.dateLabel].push(log);
+  });
+  el.innerHTML = Object.entries(groups).map(([date, entries]) => {
+    const dayTotal = entries.reduce((s, l) => s + l.total, 0);
+    const cards = entries.map(log => {
+      const isSel = selectedLogIds.has(log.id);
+      const itemLines = log.orders.map(o => `${o.name} ×${o.qty}　¥${(o.price*o.qty).toLocaleString()}`).join('<br>');
+      const checkboxHtml = logSelectMode
+        ? `<div class="log-checkbox ${isSel ? 'checked' : ''}" onclick="toggleLogSelect('${log.id}')">${isSel ? '✓' : ''}</div>`
+        : `<button class="log-card-del" onclick="deleteOneLog('${log.id}')">✕</button>`;
+      return `<div class="log-card ${isSel ? 'selected' : ''}" data-id="${log.id}">
+        ${checkboxHtml}
+        <div class="log-card-header">
+          <span class="log-card-name">${log.name}</span>
+          <span class="log-card-time">${log.timeLabel}</span>
+        </div>
+        <div class="log-card-total">¥${log.total.toLocaleString()}</div>
+        <div class="log-card-items">${itemLines || '（注文なし）'}</div>
+      </div>`;
+    }).join('');
+    return `<div class="log-date-group">
+      <div class="log-date-header">
+        <span>${date}　${entries.length}件</span>
+        <span style="color:var(--amber);font-weight:700;">合計 ¥${dayTotal.toLocaleString()}</span>
+      </div>
+      ${cards}
+    </div>`;
+  }).join('');
+}
+
+function clearLog() {
+  if (logs.length === 0) { showToast('ログがありません'); return; }
+  showConfirm('ログを全削除', 'すべての会計ログを削除しますか？この操作は元に戻せません。', () => {
+    logs = []; selectedLogIds.clear(); logSelectMode = false;
+    document.getElementById('log-select-toggle').textContent = '選択削除';
+    document.getElementById('log-select-toggle').className = 'btn btn-outline btn-sm';
+    document.getElementById('log-select-bar').style.display = 'none';
+    saveLogs();
+    renderLog();
+    showToast('ログを全削除しました');
+  });
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = `
+    position:fixed;bottom:30px;left:50%;transform:translateX(-50%);
+    background:rgba(40,34,20,0.95);border:1.5px solid var(--amber-dim);
+    color:var(--amber-glow);padding:10px 22px;border-radius:30px;
+    font-size:14px;font-weight:700;z-index:9999;pointer-events:none;
+    animation:fadeInOut 2.2s ease forwards;
+  `;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+const style = document.createElement('style');
+style.textContent = `@keyframes fadeInOut {0%{opacity:0;transform:translateX(-50%) translateY(10px)} 15%{opacity:1;transform:translateX(-50%) translateY(0)} 80%{opacity:1} 100%{opacity:0}}`;
+document.head.appendChild(style);
+
+// ===== INIT =====
+renderMenuCatSelect();
+renderSlips();
+
+// ===== OVERLAY CLOSE =====
+document.getElementById('order-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeOrderModal(); });
+document.getElementById('new-slip-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeNewSlipModal(); });
+document.getElementById('checkout-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeCheckoutModal(); });
+document.getElementById('cat-edit-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeCatEditModal(); });
+document.getElementById('new-slip-name').addEventListener('keydown', e => { if(e.key==='Enter') createSlip(); });
+document.getElementById('cat-name-input').addEventListener('keydown', e => { if(e.key==='Enter') addCategory(); });
+document.getElementById('cat-edit-input').addEventListener('keydown', e => { if(e.key==='Enter') saveCatEdit(); });
+document.getElementById('menu-edit-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeMenuEditModal(); });
+document.getElementById('menu-edit-name').addEventListener('keydown', e => { if(e.key==='Enter') saveMenuEdit(); });
+</script>
+</body>
+</html>
